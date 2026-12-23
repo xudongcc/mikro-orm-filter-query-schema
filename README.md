@@ -141,7 +141,9 @@ The callback receives an object with:
 - `operator`: The operator being used (`$eq`, `$ne`, `$in`, `$fulltext`, etc.)
 - `value`: The value associated with the operator
 
-The callback runs once per operator. For example, `$between` produces `$gte` and `$lte` calls. If a callback returns a key already used by another condition, both predicates are kept under `$and`. Disjoint keys stay flat.
+Return an `ObjectQuery<Entity>` from each callback. Wrap primary keys in `{ id }` and groups in `{ $or: [...] }` or `{ $and: [...] }`. The callback runs once per comparison. `$between` produces `$gte` and `$lte` calls. `$prefix` produces an escaped `$like` pattern.
+
+Overlapping predicates from aliases, direct fields, full-text mappings and callbacks are preserved under `$and`. Sibling paths such as `author.name` and `author.age` share one nested object.
 
 ### Operator Value Transformations
 
@@ -311,7 +313,7 @@ interface FieldOptions {
   array?: boolean; // Is array field (enables $contains, $overlap)
   fulltext?: boolean | string; // Enable $fulltext or map it to a field path
   prefix?: boolean; // Enable $prefix operator (string fields only)
-  replacement?: string | ((args: ReplacementCallbackArgs) => FilterQuery);
+  replacement?: string | ((args: ReplacementCallbackArgs) => ObjectQuery<Entity>);
 }
 ```
 
@@ -404,6 +406,12 @@ This library provides configurable limits to protect against malicious queries:
 - **Or branch limiting**: Limits `$or` branches to prevent exponential query complexity
 - **Array length limiting**: Limits array sizes in `$in`, `$nin`, `$contains`, `$overlap`
 - **Field whitelist**: Only allows explicitly registered fields
+
+## Testing
+
+Run `pnpm typecheck` to check callback signatures and `pnpm test` for Vitest examples and fast-check properties. Use `pnpm test:coverage` for V8 coverage and LCOV.
+
+Run `pnpm test:mutation` to check which changes to the implementation the tests detect. Stryker reuses local results. Use `--force` for a fresh run and open `reports/mutation/mutation.html` to inspect survivors.
 
 ## License
 

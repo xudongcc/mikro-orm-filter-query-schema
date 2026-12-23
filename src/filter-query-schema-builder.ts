@@ -1,32 +1,19 @@
-import { FilterQuery } from "@mikro-orm/core";
+import type { FilterQuery, ObjectQuery } from "@mikro-orm/core";
 import { z } from "zod";
 
-import { FilterOptions } from "./interfaces/filter-options.interface.js";
+import type {
+  FilterOptions,
+  ReplacementCallbackArgs,
+} from "./interfaces/index.js";
 import { FieldOptions, FieldType, Operator } from "./types/index.js";
 import { setNestedValue } from "./utils/index.js";
 
-/**
- * Type guard to check if a string is a valid operator.
- * @internal
- */
-function isOperator(key: string): key is Operator {
-  const operators: Operator[] = [
-    "$eq",
-    "$ne",
-    "$lt",
-    "$gt",
-    "$lte",
-    "$gte",
-    "$between",
-    "$in",
-    "$nin",
-    "$fulltext",
-    "$prefix",
-    "$contains",
-    "$overlap",
-  ];
-  return operators.includes(key as Operator);
-}
+type CallbackOperator = ReplacementCallbackArgs["operator"];
+type Replacement<Entity extends object> = (args: {
+  field: string;
+  operator: CallbackOperator;
+  value: unknown;
+}) => ObjectQuery<Entity>;
 
 /**
  * Escapes special characters for LIKE pattern matching.
@@ -301,14 +288,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     // Build string replacement map
     const stringReplacementMap = new Map<string, string>();
     // Build callback replacement map
-    const callbackReplacementMap = new Map<
-      string,
-      (args: {
-        field: string;
-        operator: Operator;
-        value: unknown;
-      }) => FilterQuery<Entity>
-    >();
+    const callbackReplacementMap = new Map<string, Replacement<Entity>>();
     const fulltextReplacementMap = new Map<string, string>();
 
     for (const field of fieldOptions) {
@@ -319,11 +299,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
       } else if (typeof replacement === "function") {
         callbackReplacementMap.set(
           field.field,
-          replacement as (args: {
-            field: string;
-            operator: Operator;
-            value: unknown;
-          }) => FilterQuery<Entity>,
+          replacement as Replacement<Entity>,
         );
       }
 
@@ -358,7 +334,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     // Parse field value to extract operator and value pairs
     const parseFieldValue = (
       fieldValue: unknown,
-    ): Array<{ operator: Operator; value: unknown }> => {
+    ): Array<{ operator: CallbackOperator; value: unknown }> => {
       if (
         fieldValue === null ||
         typeof fieldValue !== "object" ||
@@ -368,14 +344,12 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
         return [{ operator: "$eq", value: fieldValue }];
       }
 
-      // Operator object
-      const entries = Object.entries(fieldValue as Record<string, unknown>);
-      return entries
-        .filter(([key]) => isOperator(key))
-        .map(([operator, value]) => ({
-          operator: operator as Operator,
-          value,
-        }));
+      // The strict input schema already checked the operators. Expansion may
+      // introduce output-only operators such as $like.
+      return Object.entries(fieldValue).map(([operator, value]) => ({
+        operator: operator as CallbackOperator,
+        value,
+      }));
     };
 
     // Transform $prefix operator to $like with escaped value and % suffix
@@ -461,7 +435,28 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     ): Record<string, unknown> => {
       const result: Record<string, unknown> = {};
 
-      const callbacks: FilterQuery<Entity>[] = [];
+      const callbacks: ObjectQuery<Entity>[] = [];
+      const conflicts: object[] = [];
+      const paths: string[] = [];
+      const addPath = (path: string, value: unknown) => {
+        // Sibling paths share a nested object. A leaf and its descendants cannot.
+        if (
+          paths.some(
+            (other) =>
+              other === path ||
+              other.startsWith(path + ".") ||
+              path.startsWith(other + "."),
+          )
+        ) {
+          const clause = {};
+          setNestedValue(clause, path, value);
+          conflicts.push(clause);
+        } else {
+          setNestedValue(result, path, value);
+          paths.push(path);
+        }
+      };
+
       for (const [key, value] of Object.entries(obj)) {
         if (key === "$and" && Array.isArray(value)) {
           result[key] = value.map((item) =>
@@ -507,7 +502,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
                 };
 
           if (hasFulltextValue && typeof fulltextReplacement === "string") {
-            setNestedValue(result, fulltextReplacement, {
+            addPath(fulltextReplacement, {
               $fulltext: fulltextValue,
             });
           }
@@ -525,20 +520,25 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
                 operator,
                 value: parsedValue,
               });
+              if (
+                replacement === null ||
+                typeof replacement !== "object" ||
+                Array.isArray(replacement)
+              ) {
+                throw new TypeError(
+                  `Replacement for "${key}" must return an object predicate`,
+                );
+              }
               callbacks.push(replacement);
             }
-          } else if (stringReplacement) {
-            // Apply string path replacement as nested object
-            setNestedValue(result, stringReplacement, remainingValue);
           } else {
-            result[key] = remainingValue;
+            addPath(stringReplacement ?? key, remainingValue);
           }
         }
       }
 
       // Apply callbacks last so direct fields cannot overwrite their results.
       // Keep colliding predicates intact, including logical groups and raw keys.
-      const conflicts: FilterQuery<Entity>[] = [];
       for (const clause of callbacks) {
         if (
           Reflect.ownKeys(clause).some((key) =>

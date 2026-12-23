@@ -16,7 +16,9 @@
     "url": "git+https://github.com/xudongcc/mikro-orm-filter-query-schema.git"
   },
   "license": "MIT",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "types": "dist/index.d.mts",
   "exports": {
     ".": {
@@ -29,11 +31,13 @@
   "scripts": {
     "build": "rm -rf dist && tsdown",
     "prepack": "npm run build",
-    "test": "NODE_OPTIONS=\"--experimental-vm-modules\" jest",
-    "test:watch": "NODE_OPTIONS=\"--experimental-vm-modules\" jest --watch",
-    "test:coverage": "NODE_OPTIONS=\"--experimental-vm-modules\" jest --coverage",
-    "lint": "eslint src/**/**.ts",
-    "lint:fix": "eslint src/**/**.ts --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "lint:fix": "eslint src test --fix",
     "docs": "typedoc",
     "docs:coverage": "typedoc --plugin typedoc-plugin-coverage",
     "semantic-release": "semantic-release"
@@ -43,10 +47,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
-    "@jest/globals": "^30.2.0",
     "@mikro-orm/core": "^6.6.2",
-    "@types/jest": "^30.0.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^25.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "commitizen": "^4.3.1",
     "cz-conventional-changelog": "^3.3.0",
     "eslint": "^9.39.1",
@@ -55,17 +60,15 @@
     "eslint-plugin-tsdoc": "^0.5.0",
     "fast-check": "5.0.1",
     "husky": "^9.1.7",
-    "jest": "^30.2.0",
     "lint-staged": "^16.2.7",
     "prettier": "^3.7.4",
     "semantic-release": "^25.0.2",
-    "ts-jest": "^29.4.6",
-    "ts-node": "^10.9.2",
     "tsdown": "^0.17.3",
     "typedoc": "^0.28.15",
     "typedoc-plugin-coverage": "^4.0.2",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.49.0"
+    "typescript-eslint": "^8.49.0",
+    "vitest": "^5.1.2"
   },
   "husky": {
     "hooks": {
@@ -82,30 +85,6 @@
       "eslint --fix",
       "git add"
     ]
-  },
-  "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "testRegex": ".test.ts$",
-    "transform": {
-      "^.+\\.(t|j)s$": [
-        "ts-jest",
-        {
-          "useESM": true
-        }
-      ]
-    },
-    "extensionsToTreatAsEsm": [
-      ".ts"
-    ],
-    "moduleNameMapper": {
-      "^(\\.{1,2}/.*)\\.js$": "$1"
-    },
-    "coverageDirectory": "./coverage",
-    "testEnvironment": "node"
   },
   "release": {
     "plugins": [

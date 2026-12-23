@@ -1,3 +1,5 @@
+import { describe, expect, it } from "vitest";
+
 import { setNestedValue } from "../../src/utils/set-nested-value.js";
 
 describe("setNestedValue", () => {

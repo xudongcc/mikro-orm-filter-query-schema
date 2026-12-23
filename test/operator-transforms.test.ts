@@ -1,4 +1,4 @@
-import { jest } from "@jest/globals";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   type FilterOptions,
@@ -67,7 +67,7 @@ describe("operator value transforms", () => {
   it.each(Object.entries(cases))(
     "transforms %s after validation",
     (operator, { field, input, output, expected }) => {
-      const transform = jest.fn(() => output);
+      const transform = vi.fn(() => output);
       const schema = createBuilder({
         operatorTransforms: { [operator]: transform },
       }).build();
@@ -121,7 +121,7 @@ describe("operator value transforms", () => {
   );
 
   it("rejects invalid operands before a transform can repair them", () => {
-    const transform = jest.fn((value: OperatorValueMap["$in"]) =>
+    const transform = vi.fn((value: OperatorValueMap["$in"]) =>
       value.slice(0, 1),
     );
     const schema = createBuilder({
@@ -168,7 +168,7 @@ describe("operator value transforms", () => {
   });
 
   it("passes relative offsets to transforms before revalidation", () => {
-    const transform = jest.fn(() => "+2d");
+    const transform = vi.fn(() => "+2d");
     const schema = createBuilder({
       operatorTransforms: { $gte: transform },
     }).build();
@@ -179,8 +179,8 @@ describe("operator value transforms", () => {
   });
 
   it("transforms ranges before expansion and replacement without reprocessing generated operators", () => {
-    const transform = jest.fn((): OperatorValueMap["$between"] => [2, 4]);
-    const gte = jest.fn((value: OperatorValueMap["$gte"]) => value);
+    const transform = vi.fn((): OperatorValueMap["$between"] => [2, 4]);
+    const gte = vi.fn((value: OperatorValueMap["$gte"]) => value);
     const schema = new FilterQuerySchemaBuilder<RecordEntity>({
       operatorTransforms: { $between: transform, $gte: gte },
     })
@@ -194,7 +194,7 @@ describe("operator value transforms", () => {
   });
 
   it("passes transformed arrays to replacement callbacks", () => {
-    const replacement = jest.fn(
+    const replacement = vi.fn(
       ({ operator, value }: ReplacementCallbackArgs<"string">) => ({
         text: { [operator]: value },
       }),
@@ -220,7 +220,7 @@ describe("operator value transforms", () => {
   });
 
   it("does not enable unsupported operators or bypass range conflicts", () => {
-    const transform = jest.fn((value: string) => value.toLowerCase());
+    const transform = vi.fn((value: string) => value.toLowerCase());
     const schema = new FilterQuerySchemaBuilder<RecordEntity>({
       operatorTransforms: {
         $prefix: transform,
@@ -244,7 +244,7 @@ describe("operator value transforms", () => {
   });
 
   it("skips omitted operator values", () => {
-    const transform = jest.fn((value: OperatorValueMap["$eq"]) => value);
+    const transform = vi.fn((value: OperatorValueMap["$eq"]) => value);
     const schema = createBuilder({
       operatorTransforms: { $eq: transform },
     }).build();
@@ -252,5 +252,18 @@ describe("operator value transforms", () => {
       text: { $eq: undefined },
     });
     expect(transform).not.toHaveBeenCalled();
+  });
+});
+
+it("expands syntactic operators without rewriting their siblings", () => {
+  const schema = createBuilder({}).build();
+  expect(
+    schema.parse({
+      number: { $between: [1, 3], $in: [1, 2] },
+      text: { $prefix: "A", $ne: "Alice" },
+    }),
+  ).toEqual({
+    number: { $gte: 1, $lte: 3, $in: [1, 2] },
+    text: { $like: "A%", $ne: "Alice" },
   });
 });

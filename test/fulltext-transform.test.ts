@@ -1,4 +1,4 @@
-import { jest } from "@jest/globals";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   FilterQuerySchemaBuilder,
@@ -22,7 +22,7 @@ describe("full-text operator value transforms", () => {
   });
 
   it("transforms before full-text path mapping and leaves other operators unchanged", () => {
-    const transform = jest.fn((value: string) => value.trim().toLowerCase());
+    const transform = vi.fn((value: string) => value.trim().toLowerCase());
     const schema = new FilterQuerySchemaBuilder<Article>({
       operatorTransforms: { $fulltext: transform },
     })
@@ -44,7 +44,7 @@ describe("full-text operator value transforms", () => {
   });
 
   it("passes the transformed value to replacement callbacks", () => {
-    const replacement = jest.fn(
+    const replacement = vi.fn(
       ({ operator, value }: ReplacementCallbackArgs<"string">) => ({
         content: { [operator]: value },
       }),
@@ -65,7 +65,7 @@ describe("full-text operator value transforms", () => {
   });
 
   it("transforms once per operand in nested logical groups on every parse", () => {
-    const transform = jest.fn((value: string) => value.toLowerCase());
+    const transform = vi.fn((value: string) => value.toLowerCase());
     const schema = new FilterQuerySchemaBuilder<Article>({
       operatorTransforms: { $fulltext: transform },
     })
@@ -101,7 +101,7 @@ describe("full-text operator value transforms", () => {
   it.each([123, true, null, [], {}])(
     "rejects invalid input %p before calling the transform",
     (value) => {
-      const transform = jest.fn((value: string) => value.toLowerCase());
+      const transform = vi.fn((value: string) => value.toLowerCase());
       const schema = new FilterQuerySchemaBuilder<Article>({
         operatorTransforms: { $fulltext: transform },
       })
@@ -115,7 +115,7 @@ describe("full-text operator value transforms", () => {
   );
 
   it("does not enable full-text operators or transform other values", () => {
-    const transform = jest.fn((value: string) => value.toLowerCase());
+    const transform = vi.fn((value: string) => value.toLowerCase());
     const schema = new FilterQuerySchemaBuilder<Article>({
       operatorTransforms: { $fulltext: transform },
     })

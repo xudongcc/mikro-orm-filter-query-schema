@@ -1,3 +1,5 @@
+import { describe, expect, it } from "vitest";
+
 import { FilterQuerySchemaBuilder } from "../src/filter-query-schema-builder.js";
 import type { FilterOptions } from "../src/interfaces/filter-options.interface.js";
 
@@ -725,22 +727,22 @@ describe("FilterQuerySchemaBuilder", () => {
       ).toBe(false);
     });
 
-    it("should reject mixing $between with range operators", () => {
-      const schema = createUserBuilder().build();
-
-      expect(
-        schema.safeParse({ age: { $between: [10, 20], $gt: 12 } }).success,
-      ).toBe(false);
-      expect(
-        schema.safeParse({ age: { $between: [10, 20], $gte: 12 } }).success,
-      ).toBe(false);
-      expect(
-        schema.safeParse({ age: { $between: [10, 20], $lt: 18 } }).success,
-      ).toBe(false);
-      expect(
-        schema.safeParse({ age: { $between: [10, 20], $lte: 18 } }).success,
-      ).toBe(false);
-    });
+    it.each(["$gt", "$gte", "$lt", "$lte"])(
+      "reports a $between conflict with %s at the offending field",
+      (operator) => {
+        const schema = createUserBuilder().build();
+        const result = schema.safeParse({
+          age: { $between: [10, 20], [operator]: 12 },
+        });
+        expect(result.error?.issues).toEqual([
+          {
+            code: "custom",
+            path: ["age", "$between"],
+            message: "$between cannot be combined with range operators",
+          },
+        ]);
+      },
+    );
 
     it("should allow combining $between with non-range operators", () => {
       const schema = createUserBuilder().build();

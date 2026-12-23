@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
 
 import { FilterQuerySchemaBuilder } from "../src/index.js";
 
@@ -43,6 +44,11 @@ describe("callback conditions", () => {
     );
   });
 
+  it("preserves a Date instance as an exact comparison", () => {
+    const when = new Date("2028-02-29T10:15:00Z");
+    expect(schema.parse({ when })).toEqual({ startsAt: { $eq: when } });
+  });
+
   it("preserves a direct condition registered after the callback and keeps disjoint keys flat", () => {
     const when = "2026-02-01";
     expect(schema.parse({ when, startsAt: null })).toEqual({
@@ -85,4 +91,49 @@ it("retains both symbol-keyed conditions", () => {
   expect(schema.parse({ keyword: { $eq: "yes", $ne: "no" } })).toEqual({
     $and: [{ [rawKey]: "yes" }, { [rawKey]: "no" }],
   });
+});
+
+it("preserves escaped prefix comparisons and rejects direct $like input", async () => {
+  const schema = new FilterQuerySchemaBuilder<Event>()
+    .addField({
+      field: "text",
+      type: "string",
+      prefix: true,
+      replacement: ({ operator, value }) => ({ title: { [operator]: value } }),
+    })
+    .build();
+  expect(schema.safeParse({ text: { $like: "%" } }).success).toBe(false);
+  await fc.assert(
+    fc.property(fc.string(), (prefix) => {
+      const input = prefix + "_%\\";
+      const literal = Array.from(input, (char) =>
+        ["%", "_", "\\"].includes(char) ? "\\" + char : char,
+      ).join("");
+      expect(schema.parse({ text: { $prefix: input } })).toEqual({
+        title: { $like: literal + "%" },
+      });
+    }),
+  );
+});
+
+it("preserves a callback clause if only one key overlaps", () => {
+  const schema = new FilterQuerySchemaBuilder<Event>()
+    .addField({ field: "title", type: "string" })
+    .addField({
+      field: "when",
+      type: "datetime",
+      replacement: ({ operator, value }) => ({
+        startsAt: { [operator]: value },
+        title: "second",
+      }),
+    })
+    .build();
+  for (const when of [null, { $gt: "2028-02-29" }, { $lt: "2028-03-01" }]) {
+    expect(schema.parse({ title: "first", when })).toEqual({
+      $and: [
+        { title: "first" },
+        { title: "second", startsAt: when ?? { $eq: null } },
+      ],
+    });
+  }
 });
