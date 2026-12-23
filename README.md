@@ -141,6 +141,8 @@ The callback receives an object with:
 - `operator`: The operator being used (`$eq`, `$ne`, `$in`, `$fulltext`, etc.)
 - `value`: The value associated with the operator
 
+The callback runs once per operator. For example, `$between` produces `$gte` and `$lte` calls. If a callback returns a key already used by another condition, both predicates are kept under `$and`. Disjoint keys stay flat.
+
 ### Operator Value Transformations
 
 Use `operatorTransforms` to normalize explicit comparison operands during schema

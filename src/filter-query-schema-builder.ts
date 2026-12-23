@@ -461,6 +461,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     ): Record<string, unknown> => {
       const result: Record<string, unknown> = {};
 
+      const callbacks: FilterQuery<Entity>[] = [];
       for (const [key, value] of Object.entries(obj)) {
         if (key === "$and" && Array.isArray(value)) {
           result[key] = value.map((item) =>
@@ -524,8 +525,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
                 operator,
                 value: parsedValue,
               });
-              // Merge the callback result into the output
-              Object.assign(result, replacement);
+              callbacks.push(replacement);
             }
           } else if (stringReplacement) {
             // Apply string path replacement as nested object
@@ -536,7 +536,21 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
         }
       }
 
-      return result;
+      // Apply callbacks last so direct fields cannot overwrite their results.
+      // Keep colliding predicates intact, including logical groups and raw keys.
+      const conflicts: FilterQuery<Entity>[] = [];
+      for (const clause of callbacks) {
+        if (
+          Reflect.ownKeys(clause).some((key) =>
+            Object.prototype.hasOwnProperty.call(result, key),
+          )
+        ) {
+          conflicts.push(clause);
+        } else {
+          Object.assign(result, clause);
+        }
+      }
+      return conflicts.length ? { $and: [result, ...conflicts] } : result;
     };
 
     // Dynamically build field schemas, each field uses its declared type
