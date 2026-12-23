@@ -17,7 +17,7 @@ yarn add mikro-orm-filter-query-schema
 - Build type-safe Zod schemas for MikroORM `FilterQuery`
 - Configurable security limits to prevent DoS attacks
 - Support for all MikroORM comparison operators
-- Inclusive `$between` range shorthand for number and date fields
+- Inclusive `$between` range shorthand for number, date and datetime fields
 - Relative date offsets such as `-7d`, `1h`, and `+2w`
 - Field whitelist validation
 - Nested logical operators (`$and`, `$or`, `$not`)
@@ -165,7 +165,7 @@ Every comparison operator is configurable. `OperatorTransforms` and
 | Operators                    | Callback operand                          |
 | ---------------------------- | ----------------------------------------- |
 | `$eq`, `$ne`                 | Scalar value or `null`                    |
-| `$lt`, `$gt`, `$lte`, `$gte` | Number or date value                      |
+| `$lt`, `$gt`, `$lte`, `$gte` | Number, date or datetime value                      |
 | `$between`                   | A two-value range tuple                   |
 | `$in`, `$nin`                | Entire array, including nullable elements |
 | `$contains`, `$overlap`      | Entire array of non-null scalar values    |
@@ -173,7 +173,7 @@ Every comparison operator is configurable. `OperatorTransforms` and
 
 Global callbacks apply to all fields that enable the operator. Their scalar
 types are unions: narrow by type when an operator applies to multiple field
-types. Date values may be ISO strings or `Date` objects; relative date strings
+types. Calendar dates stay as strings. For datetime fields, relative offsets
 are parsed to `Date` before invoking the hook.
 
 Both input and output must satisfy the original field's operand schema,
@@ -233,7 +233,7 @@ these hooks.
 | `$in`    | In array     | `{ id: { $in: [1, 2, 3] } }`  |
 | `$nin`   | Not in array | `{ id: { $nin: [1, 2, 3] } }` |
 
-### Comparison Operators (number, date only)
+### Comparison Operators (number, date, datetime only)
 
 | Operator   | Description                                 | Example                                                               |
 | ---------- | ------------------------------------------- | --------------------------------------------------------------------- |
@@ -243,11 +243,25 @@ these hooks.
 | `$lte`     | Less than or equal                          | `{ age: { $lte: 65 } }`                                               |
 | `$between` | Inclusive range, converted to `$gte`/`$lte` | `{ age: { $between: [18, 65] } }` → `{ age: { $gte: 18, $lte: 65 } }` |
 
-`$between` accepts exactly two values and is only available for number and date fields. It cannot be combined with `$gt`, `$gte`, `$lt`, or `$lte` on the same field.
+`$between` accepts exactly two values and is only available for number, date and datetime fields. It cannot be combined with `$gt`, `$gte`, `$lt`, or `$lte` on the same field.
 
 ### Date Values
 
-Date fields accept `Date` objects, ISO date strings, ISO datetime strings, and relative date offsets. Relative offsets are resolved from the current time and parsed to `Date` objects:
+Use `type: "date"` for calendar dates. It accepts valid `YYYY-MM-DD` strings and preserves them without time zone conversion. Timestamps, relative offsets and JavaScript `Date` objects are rejected.
+
+When migrating from v1, change timestamp fields from `type: "date"` to `type: "datetime"` to retain the previous behavior.
+
+```typescript
+const schema = new FilterQuerySchemaBuilder<{ dueDate: string; createdAt: Date }>()
+  .addField({ field: "dueDate", type: "date" })
+  .addField({ field: "createdAt", type: "datetime" })
+  .build();
+
+schema.parse({ dueDate: { $lt: "2028-03-01" } });
+// Output: { dueDate: { $lt: "2028-03-01" } }
+```
+
+Datetime fields accept `Date` objects, ISO date strings, ISO datetime strings, and relative date offsets. Relative offsets are resolved from the current time and parsed to `Date` objects:
 
 ```typescript
 schema.parse({ createdAt: { $gte: "-7d" } });
@@ -288,7 +302,7 @@ Relative date offsets use `[+|-]number + unit`. When the sign is omitted, the of
 ```typescript
 interface FieldOptions {
   field: string; // Field name
-  type: "string" | "number" | "boolean" | "date";
+  type: "string" | "number" | "boolean" | "date" | "datetime";
   array?: boolean; // Is array field (enables $contains, $overlap)
   fulltext?: boolean | string; // Enable $fulltext or map it to a field path
   prefix?: boolean; // Enable $prefix operator (string fields only)

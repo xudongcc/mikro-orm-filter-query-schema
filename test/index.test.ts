@@ -20,7 +20,7 @@ describe("FilterQuerySchemaBuilder", () => {
       .addField({ field: "age", type: "number" })
       .addField({ field: "isActive", type: "boolean" })
       .addField({ field: "roles", type: "string", array: true })
-      .addField({ field: "createdAt", type: "date" });
+      .addField({ field: "createdAt", type: "datetime" });
   }
 
   describe("Basic query validation", () => {
@@ -51,7 +51,7 @@ describe("FilterQuerySchemaBuilder", () => {
       expect(result).toEqual({ age: { $gte: 10, $lte: 20 } });
     });
 
-    it("should transform $between to $gte and $lte for date fields", () => {
+    it("should transform $between to $gte and $lte for datetime fields", () => {
       const result = schema.parse({
         createdAt: { $between: ["2024-01-01", "2024-12-31"] },
       });
@@ -553,7 +553,7 @@ describe("FilterQuerySchemaBuilder", () => {
       );
     });
 
-    it("should accept ISO date strings for date fields", () => {
+    it("should accept ISO date strings for datetime fields", () => {
       // Full ISO format with timezone
       expect(
         schema.safeParse({ createdAt: "2024-01-15T10:30:00Z" }).success,
@@ -601,13 +601,13 @@ describe("FilterQuerySchemaBuilder", () => {
       expect(schema.safeParse({ createdAt: "2024-01-15" }).success).toBe(true);
     });
 
-    it("should reject non-date strings for date fields", () => {
+    it("should reject non-date strings for datetime fields", () => {
       expect(schema.safeParse({ createdAt: "not-a-date" }).success).toBe(false);
       expect(schema.safeParse({ createdAt: 12345 }).success).toBe(false);
       expect(schema.safeParse({ createdAt: true }).success).toBe(false);
     });
 
-    it("should accept Date objects for date fields", () => {
+    it("should accept Date objects for datetime fields", () => {
       const date = new Date("2024-01-15T10:30:00Z");
       expect(schema.safeParse({ createdAt: date }).success).toBe(true);
       expect(schema.safeParse({ createdAt: { $eq: date } }).success).toBe(true);
@@ -1016,7 +1016,7 @@ describe("FilterQuerySchemaBuilder", () => {
       const schema = new FilterQuerySchemaBuilder<Article>()
         .addField({
           field: "publishedAt",
-          type: "date",
+          type: "datetime",
           replacement: ({ operator, value }) => ({
             publishedAt: { [operator]: value },
           }),
