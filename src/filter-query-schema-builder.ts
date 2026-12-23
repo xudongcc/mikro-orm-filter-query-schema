@@ -259,6 +259,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
   /**
    * Builds and returns the Zod schema for validating filter queries.
    *
+   * @throws When a date or datetime field declares an array.
    * @returns A Zod schema that validates and optionally transforms filter queries
    *
    * @remarks
@@ -556,8 +557,14 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     // Dynamically build field schemas, each field uses its declared type
     const fieldSchemas: Record<string, z.ZodOptional<z.ZodTypeAny>> = {};
     for (const field of fieldOptions) {
+      const { field: name, type } = field;
+      if ((type === "date" || type === "datetime") && field.array) {
+        throw new TypeError(
+          `Field "${name}" of type "${type}" must be scalar. Remove array: true.`,
+        );
+      }
       const fieldComparisonSchema = createTypedComparisonSchema(
-        field.type,
+        type,
         maxArrayLength,
         {
           array: field.array,
@@ -566,7 +573,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
           operatorTransforms: this.options.operatorTransforms,
         },
       );
-      fieldSchemas[field.field] = fieldComparisonSchema.optional();
+      fieldSchemas[name] = fieldComparisonSchema.optional();
     }
 
     const createFilterSchema = (

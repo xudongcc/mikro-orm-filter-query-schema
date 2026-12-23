@@ -282,6 +282,8 @@ Offsets have a maximum magnitude of 2,147,483,647. Executors must check their ow
 
 ### Array Operators
 
+Only `string`, `number` and `boolean` fields support `array: true`. TypeScript and `build()` reject this option on `date` and `datetime` fields. For scalar dates and timestamps, use `$in`, `$nin` or `$between` without declaring an array.
+
 | Operator    | Description        | Example                                      |
 | ----------- | ------------------ | -------------------------------------------- |
 | `$contains` | Array contains all | `{ roles: { $contains: ["admin"] } }`        |
@@ -310,7 +312,7 @@ Offsets have a maximum magnitude of 2,147,483,647. Executors must check their ow
 interface FieldOptions {
   field: string; // Field name
   type: "string" | "number" | "boolean" | "date" | "datetime";
-  array?: boolean; // Is array field (enables $contains, $overlap)
+  array?: boolean; // Enable $contains and $overlap for string, number or boolean fields
   fulltext?: boolean | string; // Enable $fulltext or map it to a field path
   prefix?: boolean; // Enable $prefix operator (string fields only)
   replacement?: string | ((args: ReplacementCallbackArgs) => ObjectQuery<Entity>);

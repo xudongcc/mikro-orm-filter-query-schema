@@ -3,6 +3,14 @@ import type { AutoPath, ObjectQuery } from "@mikro-orm/core";
 import { type ReplacementCallbackArgs } from "../interfaces/replacement-callback-args.interface.js";
 import { type FieldType } from "./field-type.js";
 
+type ArrayFieldOptions =
+  | { array?: false }
+  | {
+      /** Enable $contains and $overlap on non-temporal fields. */
+      array?: boolean;
+      type: Exclude<FieldType, "date" | "datetime">;
+    };
+
 /**
  * Base configuration options shared by all field types.
  *
@@ -22,32 +30,27 @@ export type BaseFieldOptions<
    * The field name used in the filter query input.
    */
   field: string;
+} & ArrayFieldOptions &
+  (Type extends "string"
+    ? {
+        /**
+         * Whether this field supports full-text search operator.
+         * When true, allows the `$fulltext` operator to be used for this field.
+         * When set to a string path, `$fulltext` is mapped to that entity path.
+         * Only available for string fields.
+         */
+        fulltext?: boolean | Extract<AutoPath<Entity, Field>, string>;
 
-  /**
-   * Whether this field represents an array type.
-   * When true, enables `$contains` and `$overlap` operators.
-   */
-  array?: boolean;
-} & (Type extends "string"
-  ? {
-      /**
-       * Whether this field supports full-text search operator.
-       * When true, allows the `$fulltext` operator to be used for this field.
-       * When set to a string path, `$fulltext` is mapped to that entity path.
-       * Only available for string fields.
-       */
-      fulltext?: boolean | Extract<AutoPath<Entity, Field>, string>;
-
-      /**
-       * Whether this field supports prefix search operator.
-       * When true, allows the `$prefix` operator to be used for this field.
-       * The `$prefix` operator is converted to `$like` with the value appended with '%'.
-       * Special characters (%, _) in the value are escaped.
-       * Only available for string fields.
-       */
-      prefix?: boolean;
-    }
-  : object);
+        /**
+         * Whether this field supports prefix search operator.
+         * When true, allows the `$prefix` operator to be used for this field.
+         * The `$prefix` operator is converted to `$like` with the value appended with '%'.
+         * Special characters (%, _) in the value are escaped.
+         * Only available for string fields.
+         */
+        prefix?: boolean;
+      }
+    : object);
 
 /**
  * Field options for simple fields that map directly to entity properties.

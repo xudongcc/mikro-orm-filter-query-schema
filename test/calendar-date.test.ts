@@ -115,3 +115,51 @@ it("parses signed offsets within the integer range for the declared field type",
     ),
   );
 });
+
+it.each(["date", "datetime"] as const)(
+  "rejects array declarations for %s when building the schema",
+  (type) => {
+    const builder = new FilterQuerySchemaBuilder<Event>()
+      // @ts-expect-error Temporal fields must be scalar, including aliases.
+      .addField({ field: "times", type, array: true, replacement: "startsAt" });
+    expect(() => builder.build()).toThrow(
+      `Field "times" of type "${type}" must be scalar. Remove array: true.`,
+    );
+  },
+);
+
+it("preserves temporal lists and range operands on scalar fields", async () => {
+  const schema = new FilterQuerySchemaBuilder<Event>()
+    .addField({ field: "dueDate", type: "date", array: false })
+    .addField({ field: "startsAt", type: "datetime", array: false })
+    .build();
+  const offset = fc.integer({ min: -365, max: 365 }).map((n) => `${n}d`);
+  await fc.assert(
+    fc.property(
+      fc.constantFrom("dueDate", "startsAt"),
+      fc.constantFrom("$in", "$nin", "$between"),
+      offset,
+      offset,
+      (field, operator, start, end) => {
+        const input = { [field]: { [operator]: [start, end] } };
+        expect(schema.parse(input)).toEqual(
+          operator === "$between"
+            ? { [field]: { $gte: start, $lte: end } }
+            : input,
+        );
+      },
+    ),
+  );
+});
+
+it.each([
+  ["string", "abc"],
+  ["number", 42],
+  ["boolean", false],
+] as const)("keeps array operators for %s fields", (type, value) => {
+  const schema = new FilterQuerySchemaBuilder<{ items: unknown[] }>()
+    .addField({ field: "items", type, array: true })
+    .build();
+  const input = { items: { $contains: [value], $overlap: [value] } };
+  expect(schema.parse(input)).toEqual(input);
+});
