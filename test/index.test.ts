@@ -1,5 +1,3 @@
-import { jest } from "@jest/globals";
-
 import { FilterQuerySchemaBuilder } from "../src/filter-query-schema-builder.js";
 import type { FilterOptions } from "../src/interfaces/filter-options.interface.js";
 
@@ -614,32 +612,17 @@ describe("FilterQuerySchemaBuilder", () => {
       expect(schema.safeParse({ createdAt: { $gt: date } }).success).toBe(true);
     });
 
-    it("should transform relative date strings to Date objects", () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date("2024-01-15T10:30:00Z"));
-
-      try {
-        expect(schema.parse({ createdAt: "1h" })).toEqual({
-          createdAt: new Date("2024-01-15T11:30:00Z"),
-        });
-        expect(schema.parse({ createdAt: { $gte: "-7d" } })).toEqual({
-          createdAt: { $gte: new Date("2024-01-08T10:30:00Z") },
-        });
-        expect(schema.parse({ createdAt: { $lt: "+2w" } })).toEqual({
-          createdAt: { $lt: new Date("2024-01-29T10:30:00Z") },
-        });
+    it.each(["-1s", "+1m", "1h", "-7d", "+2w", "1M", "1y"])(
+      "preserves %s for the query executor",
+      (offset) => {
+        const values = [offset, { $gte: offset }, { $in: [offset, null] }];
+        for (const createdAt of values)
+          expect(schema.parse({ createdAt })).toEqual({ createdAt });
         expect(
-          schema.parse({ createdAt: { $between: ["-1w", "1M"] } }),
-        ).toEqual({
-          createdAt: {
-            $gte: new Date("2024-01-08T10:30:00Z"),
-            $lte: new Date("2024-02-15T10:30:00Z"),
-          },
-        });
-      } finally {
-        jest.useRealTimers();
-      }
-    });
+          schema.parse({ createdAt: { $between: [offset, "1M"] } }),
+        ).toEqual({ createdAt: { $gte: offset, $lte: "1M" } });
+      },
+    );
 
     it("should reject quarter and millisecond relative date units", () => {
       expect(schema.safeParse({ createdAt: "1Q" }).success).toBe(false);
@@ -1023,18 +1006,9 @@ describe("FilterQuerySchemaBuilder", () => {
         })
         .build();
 
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date("2024-01-15T10:30:00Z"));
-
-      try {
-        const result = schema.parse({ publishedAt: "1h" });
-
-        expect(result).toEqual({
-          publishedAt: { $eq: new Date("2024-01-15T11:30:00Z") },
-        });
-      } finally {
-        jest.useRealTimers();
-      }
+      expect(schema.parse({ publishedAt: "1h" })).toEqual({
+        publishedAt: { $eq: "1h" },
+      });
     });
 
     it("should support callback replacement in $and", () => {

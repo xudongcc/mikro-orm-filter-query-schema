@@ -11,7 +11,7 @@ import { type FieldType } from "./field-type.js";
  * - `"number"` maps to `number`
  * - `"boolean"` maps to `boolean`
  * - `"date"` maps to `string`
- * - `"datetime"` preserves ISO strings and Date objects and resolves offsets to Date
+ * - `"datetime"` preserves ISO strings and Date objects and keeps relative offsets as strings
  */
 export type ValueType<Type extends FieldType> = Type extends "string" | "date"
   ? string

@@ -175,8 +175,7 @@ Every comparison operator is configurable. `OperatorTransforms` and
 
 Global callbacks apply to all fields that enable the operator. Their scalar
 types are unions: narrow by type when an operator applies to multiple field
-types. Calendar dates stay as strings. For datetime fields, relative offsets
-are parsed to `Date` before invoking the hook.
+types. Calendar dates stay as strings. Relative offsets reach hooks as strings.
 
 Both input and output must satisfy the original field's operand schema,
 including type, range tuple size, and array length limits. Hooks do not enable
@@ -249,7 +248,7 @@ these hooks.
 
 ### Date Values
 
-Use `type: "date"` for calendar dates. It accepts valid `YYYY-MM-DD` strings and preserves them without time zone conversion. Timestamps, relative offsets and JavaScript `Date` objects are rejected.
+Use `type: "date"` for calendar dates. It accepts valid `YYYY-MM-DD` strings and preserves them without time zone conversion. Relative days, weeks, months and years are accepted as strings. Timestamps, sub-day offsets and JavaScript `Date` objects are rejected.
 
 When migrating from v1, change timestamp fields from `type: "date"` to `type: "datetime"` to retain the previous behavior.
 
@@ -263,17 +262,19 @@ schema.parse({ dueDate: { $lt: "2028-03-01" } });
 // Output: { dueDate: { $lt: "2028-03-01" } }
 ```
 
-Datetime fields accept `Date` objects, ISO date strings, ISO datetime strings, and relative date offsets. Relative offsets are resolved from the current time and parsed to `Date` objects:
+Datetime fields accept `Date` objects, ISO date strings, ISO datetime strings, and relative date offsets. Relative offsets stay as strings through validation, operator transforms and field replacements.
 
 ```typescript
 schema.parse({ createdAt: { $gte: "-7d" } });
-// Output: { createdAt: { $gte: Date } }
+// Output: { createdAt: { $gte: "-7d" } }
 
 schema.parse({ createdAt: { $between: ["-1w", "1M"] } });
-// Output: { createdAt: { $gte: Date, $lte: Date } }
+// Output: { createdAt: { $gte: "-1w", $lte: "1M" } }
 ```
 
-Relative date offsets use `[+|-]number + unit`. When the sign is omitted, the offset is added to the current time. Supported units are `s`, `m`, `h`, `d`, `w`, `M`, and `y`; `m` means minute and `M` means month. Long and plural units, quarter units, and millisecond units are not supported.
+**Migration from 2.0** — Resolve relative strings before executing the query. Use `parseRelativeDate("-7d", "date")` to read `{ amount: -7, unit: "d" }` without consulting the clock. The helper returns `undefined` for unsupported offsets.
+
+Offsets have a maximum magnitude of 2,147,483,647. Executors must check their own calendar range. Relative date offsets use `[+|-]number + unit`. When the sign is omitted, the offset is added to the current time. Supported units are `s`, `m`, `h`, `d`, `w`, `M`, and `y`; `m` means minute and `M` means month. Long and plural units, quarter units, and millisecond units are not supported.
 
 ### Array Operators
 
