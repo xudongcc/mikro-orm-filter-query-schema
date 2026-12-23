@@ -10,11 +10,13 @@ interface Event {
 }
 
 describe("calendar dates", () => {
-  const schema = new FilterQuerySchemaBuilder<Event>()
-    .addField({ field: "due_date", replacement: "dueDate", type: "date" })
-    .build();
+  const createSchema = () =>
+    new FilterQuerySchemaBuilder<Event>()
+      .addField({ field: "due_date", replacement: "dueDate", type: "date" })
+      .build();
 
   it("preserves leap days, ranges and lists as calendar strings", () => {
+    const schema = createSchema();
     const day = "2028-02-29";
     expect(schema.parse({ due_date: day })).toEqual({ dueDate: day });
     expect(
@@ -31,7 +33,9 @@ describe("calendar dates", () => {
     "accepts %s on calendar fields",
     (offset) => {
       expect(
-        schema.parse({ due_date: { $between: [offset, "2028-03-01"] } }),
+        createSchema().parse({
+          due_date: { $between: [offset, "2028-03-01"] },
+        }),
       ).toEqual({ dueDate: { $gte: offset, $lte: "2028-03-01" } });
     },
   );
@@ -46,6 +50,7 @@ describe("calendar dates", () => {
     "9007199254740991y",
     new Date(),
   ])("rejects %p in direct and comparison operands", (value) => {
+    const schema = createSchema();
     for (const operand of [
       value,
       { $lt: value },
