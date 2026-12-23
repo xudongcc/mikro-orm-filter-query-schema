@@ -8,7 +8,7 @@
  * - `$eq` - Equal to
  * - `$ne` - Not equal to
  *
- * **Comparison operators (number, date only):**
+ * **Comparison operators (number, date, datetime only):**
  * - `$lt` - Less than
  * - `$gt` - Greater than
  * - `$lte` - Less than or equal to

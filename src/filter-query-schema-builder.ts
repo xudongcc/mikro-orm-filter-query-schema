@@ -3,34 +3,8 @@ import dayjs, { type ManipulateType } from "dayjs";
 import { z } from "zod";
 
 import { FilterOptions } from "./interfaces/filter-options.interface.js";
-import {
-  FieldOptions,
-  FieldType,
-  Operator,
-  ReplacementCallbackFieldOptions,
-  ReplacementFieldOptions,
-} from "./types/index.js";
+import { FieldOptions, FieldType, Operator } from "./types/index.js";
 import { setNestedValue } from "./utils/index.js";
-
-/**
- * Type guard to check if field options have a string replacement.
- * @internal
- */
-function hasStringReplacement<Entity extends object>(
-  options: FieldOptions<Entity, FieldType, string>,
-): options is ReplacementFieldOptions<Entity, FieldType, string> {
-  return "replacement" in options && typeof options.replacement === "string";
-}
-
-/**
- * Type guard to check if field options have a callback replacement.
- * @internal
- */
-function hasCallbackReplacement<Entity extends object>(
-  options: FieldOptions<Entity, FieldType, string>,
-): options is ReplacementCallbackFieldOptions<Entity, FieldType> {
-  return "replacement" in options && typeof options.replacement === "function";
-}
 
 /**
  * Type guard to check if a string is a valid operator.
@@ -116,6 +90,8 @@ function getValueSchema(type: FieldType): z.ZodTypeAny {
     case "boolean":
       return z.boolean();
     case "date":
+      return z.iso.date();
+    case "datetime":
       return z.union([
         z.iso.datetime({ offset: true, local: true }),
         z.iso.date(),
@@ -134,6 +110,10 @@ function getValueSchema(type: FieldType): z.ZodTypeAny {
         }),
       ]);
   }
+}
+
+function supportsRange(type: FieldType): boolean {
+  return type === "number" || type === "date" || type === "datetime";
 }
 
 /**
@@ -159,8 +139,7 @@ function createTypedComparisonSchema(
     $ne: valueWithNull,
   };
 
-  // Comparison operators only apply to number and date types
-  if (type === "number" || type === "date") {
+  if (supportsRange(type)) {
     comparisonFields.$gt = valueSchema;
     comparisonFields.$gte = valueSchema;
     comparisonFields.$lt = valueSchema;
@@ -218,8 +197,15 @@ function createTypedComparisonSchema(
       }
     });
 
-  // Support direct assignment, null value, or comparison object
-  return z.union([valueSchema, z.null(), comparisonObjectSchema]);
+  // Zod would otherwise parse a Date instance as an empty operator object.
+  return z.union([
+    valueSchema,
+    z.null(),
+    z.preprocess(
+      (value) => (value instanceof Date ? undefined : value),
+      comparisonObjectSchema,
+    ),
+  ]);
 }
 
 /**
@@ -300,10 +286,9 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
    *   .addField({ field: "roles", type: "string", array: true });
    * ```
    */
-  addField<
-    Type extends "string" | "number" | "boolean" | "date" = never,
-    Field extends string = never,
-  >(options: FieldOptions<Entity, Type, Field>): this {
+  addField<Type extends FieldType = never, Field extends string = never>(
+    options: FieldOptions<Entity, Type, Field>,
+  ): this {
     this.fieldOptionsMap.set(
       options.field,
       options as unknown as FieldOptions<Entity, FieldType, string>,
@@ -354,12 +339,14 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     const fulltextReplacementMap = new Map<string, string>();
 
     for (const field of fieldOptions) {
-      if (hasStringReplacement(field)) {
-        stringReplacementMap.set(field.field, field.replacement);
-      } else if (hasCallbackReplacement(field)) {
+      const replacement =
+        "replacement" in field ? field.replacement : undefined;
+      if (typeof replacement === "string") {
+        stringReplacementMap.set(field.field, replacement);
+      } else if (typeof replacement === "function") {
         callbackReplacementMap.set(
           field.field,
-          field.replacement as (args: {
+          replacement as (args: {
             field: string;
             operator: Operator;
             value: unknown;
@@ -383,7 +370,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
     // Build between field set
     const betweenFieldSet = new Set<string>();
     for (const field of fieldOptions) {
-      if (field.type === "number" || field.type === "date") {
+      if (supportsRange(field.type)) {
         betweenFieldSet.add(field.field);
       }
     }

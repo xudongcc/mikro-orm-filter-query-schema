@@ -21,7 +21,7 @@ function createBuilder(options: Partial<FilterOptions>) {
     .addField({ field: "text", type: "string", fulltext: true, prefix: true })
     .addField({ field: "number", type: "number" })
     .addField({ field: "enabled", type: "boolean" })
-    .addField({ field: "createdAt", type: "date" })
+    .addField({ field: "createdAt", type: "datetime" })
     .addField({ field: "tags", type: "string", array: true });
 }
 
