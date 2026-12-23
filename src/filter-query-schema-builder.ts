@@ -1,11 +1,13 @@
 import type { FilterQuery, ObjectQuery } from "@mikro-orm/core";
 import { z } from "zod";
 
-import type {
-  FilterOptions,
+import type { FilterOptions } from "./interfaces/index.js";
+import {
+  FieldOptions,
+  FieldType,
+  Operator,
   ReplacementCallbackArgs,
-} from "./interfaces/index.js";
-import { FieldOptions, FieldType, Operator } from "./types/index.js";
+} from "./types/index.js";
 import { setNestedValue } from "./utils/index.js";
 
 type CallbackOperator = ReplacementCallbackArgs["operator"];
@@ -235,6 +237,7 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
    *
    * @typeParam Type - The field's data type
    * @typeParam Field - The dot-notation path for replacement fields
+   * @typeParam IsArray - Whether the field supports array operators.
    * @param options - The field configuration options
    * @returns The builder instance for method chaining
    *
@@ -246,9 +249,11 @@ export class FilterQuerySchemaBuilder<Entity extends object> {
    *   .addField({ field: "roles", type: "string", array: true });
    * ```
    */
-  addField<Type extends FieldType = never, Field extends string = never>(
-    options: FieldOptions<Entity, Type, Field>,
-  ): this {
+  addField<
+    Type extends FieldType = never,
+    Field extends string = never,
+    IsArray extends boolean = false,
+  >(options: FieldOptions<Entity, Type, Field, IsArray>): this {
     this.fieldOptionsMap.set(
       options.field,
       options as unknown as FieldOptions<Entity, FieldType, string>,

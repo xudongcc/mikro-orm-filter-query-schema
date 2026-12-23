@@ -1,7 +1,7 @@
 import type { AutoPath, ObjectQuery } from "@mikro-orm/core";
 
-import { type ReplacementCallbackArgs } from "../interfaces/replacement-callback-args.interface.js";
 import { type FieldType } from "./field-type.js";
+import { type ReplacementCallbackArgs } from "./replacement-callback-args.js";
 
 type ArrayFieldOptions =
   | { array?: false }
@@ -104,6 +104,7 @@ export type ReplacementFieldOptions<
 /**
  * Field options with a callback function for custom query transformation.
  *
+ * @typeParam IsArray - Whether array-only comparisons can reach the callback.
  * @typeParam Entity - The entity type
  * @typeParam Type - The field's data type
  *
@@ -125,18 +126,20 @@ export type ReplacementCallbackFieldOptions<
   Entity extends object,
   Type extends FieldType = never,
   Field extends string = never,
+  IsArray extends boolean = boolean,
 > = BaseFieldOptions<Entity, Type, Field> & {
-  /**
-   * A callback function that transforms the field value into an ObjectQuery.
-   * @param args - The replacement callback arguments containing field, operator, and value
-   * @returns An ObjectQuery to be merged into the result
-   */
-  replacement?: (args: ReplacementCallbackArgs<Type>) => ObjectQuery<Entity>;
+  /** Enable array-only comparisons in the replacement callback. */
+  array?: IsArray;
+  /** Map a validated comparison to an entity predicate. */
+  replacement?: (
+    args: ReplacementCallbackArgs<Type, IsArray>,
+  ) => ObjectQuery<Entity>;
 };
 
 /**
  * Union type of all field option variants.
  *
+ * @typeParam IsArray - Whether the field supports array operators.
  * @typeParam Entity - The entity type
  * @typeParam Type - The field's data type
  * @typeParam Field - The dot-notation path for replacement fields
@@ -145,7 +148,8 @@ export type FieldOptions<
   Entity extends object,
   Type extends FieldType = never,
   Field extends string = never,
+  IsArray extends boolean = boolean,
 > =
   | SimpleFieldOptions<Entity, Type, Field>
   | ReplacementFieldOptions<Entity, Type, Field>
-  | ReplacementCallbackFieldOptions<Entity, Type, Field>;
+  | ReplacementCallbackFieldOptions<Entity, Type, Field, IsArray>;
