@@ -1,4 +1,4 @@
-import type { AutoPath, FilterQuery } from "@mikro-orm/core";
+import type { AutoPath, ObjectQuery } from "@mikro-orm/core";
 
 import { type ReplacementCallbackArgs } from "../interfaces/replacement-callback-args.interface.js";
 import { type FieldType } from "./field-type.js";
@@ -124,11 +124,11 @@ export type ReplacementCallbackFieldOptions<
   Field extends string = never,
 > = BaseFieldOptions<Entity, Type, Field> & {
   /**
-   * A callback function that transforms the field value into a FilterQuery.
+   * A callback function that transforms the field value into an ObjectQuery.
    * @param args - The replacement callback arguments containing field, operator, and value
-   * @returns A FilterQuery object to be merged into the result
+   * @returns An ObjectQuery to be merged into the result
    */
-  replacement?: (args: ReplacementCallbackArgs<Type>) => FilterQuery<Entity>;
+  replacement?: (args: ReplacementCallbackArgs<Type>) => ObjectQuery<Entity>;
 };
 
 /**

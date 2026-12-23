@@ -35,8 +35,15 @@ jobs:
             - recursive: true
               args: [--frozen-lockfile]
 
+      - name: Typecheck and lint
+        run: pnpm typecheck && pnpm lint
+
       - name: Test
-        run: npm run test:coverage
+        run: pnpm test:coverage
+
+      - name: Mutation tests
+        if: github.event_name == 'pull_request'
+        run: pnpm test:mutation
 
       - name: Build
         run: pnpm build

@@ -140,3 +140,8 @@ temp/
 .idea/
 
 # End of https://www.gitignore.io/api/node,macos
+
+# Stryker
+.stryker-tmp/
+reports/mutation/
+reports/stryker-incremental.json

@@ -1,5 +1,8 @@
-import { parseRelativeDate } from "../src/index.js";
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+
 import { FilterQuerySchemaBuilder } from "../src/filter-query-schema-builder.js";
+import { parseRelativeDate } from "../src/index.js";
 
 interface Event {
   dueDate: string;
@@ -7,11 +10,13 @@ interface Event {
 }
 
 describe("calendar dates", () => {
-  const schema = new FilterQuerySchemaBuilder<Event>()
-    .addField({ field: "due_date", replacement: "dueDate", type: "date" })
-    .build();
+  const createSchema = () =>
+    new FilterQuerySchemaBuilder<Event>()
+      .addField({ field: "due_date", replacement: "dueDate", type: "date" })
+      .build();
 
   it("preserves leap days, ranges and lists as calendar strings", () => {
+    const schema = createSchema();
     const day = "2028-02-29";
     expect(schema.parse({ due_date: day })).toEqual({ dueDate: day });
     expect(
@@ -28,7 +33,9 @@ describe("calendar dates", () => {
     "accepts %s on calendar fields",
     (offset) => {
       expect(
-        schema.parse({ due_date: { $between: [offset, "2028-03-01"] } }),
+        createSchema().parse({
+          due_date: { $between: [offset, "2028-03-01"] },
+        }),
       ).toEqual({ dueDate: { $gte: offset, $lte: "2028-03-01" } });
     },
   );
@@ -43,6 +50,7 @@ describe("calendar dates", () => {
     "9007199254740991y",
     new Date(),
   ])("rejects %p in direct and comparison operands", (value) => {
+    const schema = createSchema();
     for (const operand of [
       value,
       { $lt: value },
@@ -77,5 +85,33 @@ it("extracts validated amounts without evaluating a date", () => {
   });
   expect(parseRelativeDate("1m", "datetime")).toEqual({ amount: 1, unit: "m" });
   expect(parseRelativeDate("1m", "date")).toBeUndefined();
+  expect(parseRelativeDate("x1d", "date")).toBeUndefined();
+  expect(parseRelativeDate("2147483647s", "datetime")).toEqual({
+    amount: 2_147_483_647,
+    unit: "s",
+  });
   expect(parseRelativeDate("2147483648s", "datetime")).toBeUndefined();
+});
+
+it("parses signed offsets within the integer range for the declared field type", async () => {
+  const limit = 2_147_483_647;
+  await fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.integer(),
+        fc.constantFrom(-limit - 1, -limit, limit, limit + 1),
+      ),
+      fc.constantFrom("s", "m", "h", "d", "w", "M", "y"),
+      fc.constantFrom("date", "datetime"),
+      (amount, unit, type) => {
+        const signed = amount < 0 ? String(amount) : `+${amount}`;
+        const input = `  ${signed}  ${unit}  `;
+        const allowed =
+          type === "datetime" || ["d", "w", "M", "y"].includes(unit);
+        expect(parseRelativeDate(input, type)).toEqual(
+          allowed && Math.abs(amount) <= limit ? { amount, unit } : undefined,
+        );
+      },
+    ),
+  );
 });

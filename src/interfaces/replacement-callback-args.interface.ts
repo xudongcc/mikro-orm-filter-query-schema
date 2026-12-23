@@ -27,9 +27,9 @@ export interface ReplacementCallbackArgs<Type extends FieldType = never> {
 
   /**
    * The operator being used (e.g., `$eq`, `$ne`, `$in`, `$fulltext`).
-   * Syntactic operators such as `$between` may be expanded before callbacks run.
+   * `$between` expands to two bounds and `$prefix` becomes an escaped `$like` pattern.
    */
-  operator: Operator;
+  operator: Operator | "$like";
 
   /**
    * The value associated with the operator.
