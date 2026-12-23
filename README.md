@@ -4,6 +4,8 @@ A Zod-based schema builder for validating MikroORM filter queries with configura
 
 ## Installation
 
+Version 2 is ESM-only. Use `import` in place of CommonJS `require()`.
+
 ```bash
 npm install mikro-orm-filter-query-schema
 # or
