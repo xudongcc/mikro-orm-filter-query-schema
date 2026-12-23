@@ -139,7 +139,7 @@ The callback receives an object with:
 
 - `field`: The original field name
 - `operator`: The operator being used (`$eq`, `$ne`, `$in`, `$fulltext`, etc.)
-- `value`: The value associated with the operator
+- `value` narrows with `operator`. For a string field, `$in` and `$nin` receive `(string | null)[]`, while `$contains` and `$overlap` receive `string[]`. Use `value.map(item => item?.trim() ?? null)` to trim nullable members.
 
 Return an `ObjectQuery<Entity>` from each callback. Wrap primary keys in `{ id }` and groups in `{ $or: [...] }` or `{ $and: [...] }`. The callback runs once per comparison. `$between` produces `$gte` and `$lte` calls. `$prefix` produces an escaped `$like` pattern.
 
