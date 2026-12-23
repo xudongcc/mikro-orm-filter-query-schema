@@ -1,3 +1,4 @@
+import { parseRelativeDate } from "../src/index.js";
 import { FilterQuerySchemaBuilder } from "../src/filter-query-schema-builder.js";
 
 interface Event {
@@ -23,19 +24,34 @@ describe("calendar dates", () => {
     });
   });
 
-  it.each(["2027-02-29", "2028-02-29T12:00:00Z", "-1d", new Date()])(
-    "rejects %p in direct and comparison operands",
-    (value) => {
-      for (const operand of [
-        value,
-        { $lt: value },
-        { $in: [value] },
-        { $between: ["2027-01-01", value] },
-      ]) {
-        expect(schema.safeParse({ due_date: operand }).success).toBe(false);
-      }
+  it.each(["-1d", "+2w", "1M", "0y"])(
+    "accepts %s on calendar fields",
+    (offset) => {
+      expect(
+        schema.parse({ due_date: { $between: [offset, "2028-03-01"] } }),
+      ).toEqual({ dueDate: { $gte: offset, $lte: "2028-03-01" } });
     },
   );
+
+  it.each([
+    "2027-02-29",
+    "2028-02-29T12:00:00Z",
+    "-1h",
+    "1m",
+    "1s",
+    "1month",
+    "9007199254740991y",
+    new Date(),
+  ])("rejects %p in direct and comparison operands", (value) => {
+    for (const operand of [
+      value,
+      { $lt: value },
+      { $in: [value] },
+      { $between: ["2027-01-01", value] },
+    ]) {
+      expect(schema.safeParse({ due_date: operand }).success).toBe(false);
+    }
+  });
 
   it("distinguishes calendar dates and timestamps in the same filter", () => {
     const mixed = new FilterQuerySchemaBuilder<Event>()
@@ -48,4 +64,18 @@ describe("calendar dates", () => {
     };
     expect(mixed.parse(input)).toEqual(input);
   });
+});
+
+it("extracts validated amounts without evaluating a date", () => {
+  expect(parseRelativeDate(" -7 d ", "date")).toEqual({
+    amount: -7,
+    unit: "d",
+  });
+  expect(parseRelativeDate("+1M", "datetime")).toEqual({
+    amount: 1,
+    unit: "M",
+  });
+  expect(parseRelativeDate("1m", "datetime")).toEqual({ amount: 1, unit: "m" });
+  expect(parseRelativeDate("1m", "date")).toBeUndefined();
+  expect(parseRelativeDate("2147483648s", "datetime")).toBeUndefined();
 });

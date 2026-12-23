@@ -39,7 +39,6 @@
     "semantic-release": "semantic-release"
   },
   "dependencies": {
-    "dayjs": "^1.11.19",
     "zod": "^4.1.13"
   },
   "devDependencies": {

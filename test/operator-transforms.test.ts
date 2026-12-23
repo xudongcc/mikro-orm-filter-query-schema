@@ -167,21 +167,15 @@ describe("operator value transforms", () => {
     expect(schema.parse({ text: null })).toEqual({ text: null });
   });
 
-  it("passes parsed relative dates to transforms", () => {
-    const transform = jest.fn((value: OperatorValueMap["$gte"]) =>
-      value instanceof Date ? new Date(value.getTime() + 1000) : value,
-    );
+  it("passes relative offsets to transforms before revalidation", () => {
+    const transform = jest.fn(() => "+2d");
     const schema = createBuilder({
       operatorTransforms: { $gte: transform },
     }).build();
-    const result = schema.parse({ createdAt: { $gte: "-1d" } }) as {
-      createdAt: { $gte: Date };
-    };
-    expect(transform).toHaveBeenCalledTimes(1);
-    expect(transform).toHaveBeenCalledWith(expect.any(Date));
-    expect(result.createdAt.$gte.getTime()).toBe(
-      (transform.mock.calls[0][0] as Date).getTime() + 1000,
-    );
+    expect(schema.parse({ createdAt: { $gte: "-1d" } })).toEqual({
+      createdAt: { $gte: "+2d" },
+    });
+    expect(transform).toHaveBeenCalledWith("-1d");
   });
 
   it("transforms ranges before expansion and replacement without reprocessing generated operators", () => {

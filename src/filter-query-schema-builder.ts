@@ -1,5 +1,4 @@
 import { FilterQuery } from "@mikro-orm/core";
-import dayjs, { type ManipulateType } from "dayjs";
 import { z } from "zod";
 
 import { FilterOptions } from "./interfaces/filter-options.interface.js";
@@ -37,44 +36,21 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[%_\\]/g, "\\$&");
 }
 
-const relativeDatePattern = /^\s*([+-]?\d+)\s*([A-Za-z]+)\s*$/;
-
-const relativeDateShortUnitMap = new Map<string, ManipulateType>([
-  ["s", "second"],
-  ["m", "minute"],
-  ["h", "hour"],
-  ["d", "day"],
-  ["w", "week"],
-  ["M", "month"],
-  ["y", "year"],
-]);
-
-function getRelativeDateUnit(unit: string): ManipulateType | undefined {
-  return relativeDateShortUnitMap.get(unit);
-}
-
 /**
- * Parses signed relative date strings such as `1h`, `-7d`, and `+2w`.
- * @internal
+ * Reads a validated offset without choosing a clock, timezone or database.
+ * Calendar dates only support days, weeks, months and years.
  */
-function parseRelativeDate(value: string): Date | undefined {
-  const match = relativeDatePattern.exec(value);
-  if (!match) {
-    return undefined;
-  }
-
+export function parseRelativeDate(value: string, type: "date" | "datetime") {
+  const match = /^\s*([+-]?\d+)\s*([smhdwMy])\s*$/.exec(value);
+  if (!match) return;
   const amount = Number(match[1]);
-  const unit = getRelativeDateUnit(match[2]);
-  if (!Number.isSafeInteger(amount) || !unit) {
-    return undefined;
-  }
-
-  const date = dayjs().add(amount, unit).toDate();
-  if (Number.isNaN(date.getTime())) {
-    return undefined;
-  }
-
-  return date;
+  const unit = match[2] as "s" | "m" | "h" | "d" | "w" | "M" | "y";
+  if (
+    Math.abs(amount) > 2_147_483_647 ||
+    (type === "date" && "smh".includes(unit))
+  )
+    return;
+  return { amount, unit };
 }
 
 /**
@@ -90,25 +66,22 @@ function getValueSchema(type: FieldType): z.ZodTypeAny {
     case "boolean":
       return z.boolean();
     case "date":
-      return z.iso.date();
-    case "datetime":
-      return z.union([
-        z.iso.datetime({ offset: true, local: true }),
-        z.iso.date(),
-        z.date(),
-        z.string().transform((value, ctx) => {
-          const date = parseRelativeDate(value);
-          if (!date) {
-            ctx.addIssue({
-              code: "custom",
-              message: "Invalid relative date",
-            });
-            return z.NEVER;
-          }
-
-          return date;
-        }),
-      ]);
+    case "datetime": {
+      const relative = z
+        .string()
+        .refine(
+          (value) => !!parseRelativeDate(value, type),
+          "Invalid relative date",
+        );
+      return type === "date"
+        ? z.union([z.iso.date(), relative])
+        : z.union([
+            z.iso.datetime({ offset: true, local: true }),
+            z.iso.date(),
+            z.date(),
+            relative,
+          ]);
+    }
   }
 }
 
